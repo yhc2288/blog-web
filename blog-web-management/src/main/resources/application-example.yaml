@@ -1,0 +1,50 @@
+# 拷贝此文件为 application.yaml 并填入实际值
+server:
+  port: 8082
+
+spring:
+  application:
+    name: blog-web-management
+  datasource:
+    url: jdbc:mysql://localhost:3306/blog
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: YOUR_MYSQL_PASSWORD_HERE
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 100MB
+
+mybatis:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    map-underscore-to-camel-case: true
+
+logging:
+  level:
+    org.springframework.jdbc.support.JdbcTransactionManager: debug
+
+aliyun:
+  oss:
+    endpoint: https://oss-cn-beijing.aliyuncs.com
+    bucketName: YOUR_OSS_BUCKET_NAME
+    region: YOUR_OSS_REGION
+
+# ============ Knife4j / springdoc OpenAPI ============
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    tags-sorter: alpha
+    operations-sorter: method
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+    enable-swagger-models: true
+    enable-document-manage: true

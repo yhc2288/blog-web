@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.itheima.mapper.ArticleLikeMapper">
+
+    <!-- 该访客对该文章是否已点赞 -->
+    <select id="existsLike" resultType="boolean">
+        select count(1) > 0 from article_like
+        where article_id = #{articleId} and visitor_ip = #{visitorIp}
+    </select>
+
+    <!-- 新增点赞记录 -->
+    <insert id="insertLike">
+        insert into article_like(article_id, visitor_ip, create_time)
+        values(#{articleId}, #{visitorIp}, #{createTime})
+    </insert>
+
+    <!-- 取消点赞（删除记录） -->
+    <delete id="deleteLike">
+        delete from article_like where article_id = #{articleId} and visitor_ip = #{visitorIp}
+    </delete>
+
+</mapper>

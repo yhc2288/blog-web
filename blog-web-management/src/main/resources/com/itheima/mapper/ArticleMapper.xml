@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.itheima.mapper.ArticleMapper">
+
+    <!-- 文章结果映射（含标签集合） -->
+    <resultMap id="articleResultMap" type="com.itheima.pojo.Article">
+        <id column="id" property="id"/>
+        <result column="title" property="title"/>
+        <result column="summary" property="summary"/>
+        <result column="cover_image" property="coverImage"/>
+        <result column="content" property="content"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="status" property="status"/>
+        <result column="view_count" property="viewCount"/>
+        <result column="like_count" property="likeCount"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="category_name" property="categoryName"/>
+        <collection property="tags" ofType="com.itheima.pojo.Tag">
+            <id column="tag_id" property="id"/>
+            <result column="tag_name" property="name"/>
+        </collection>
+    </resultMap>
+
+    <!-- 管理端分页查询（列表不查正文 content，不连标签表） -->
+    <select id="list" resultType="com.itheima.pojo.Article">
+        select a.id, a.title, a.summary, a.cover_image, a.category_id, a.status,
+               a.view_count, a.like_count, a.create_time, a.update_time,
+               c.name category_name
+        from article a
+        left join category c on a.category_id = c.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                and (a.title like concat('%', #{keyword}, '%')
+                     or a.content like concat('%', #{keyword}, '%'))
+            </if>
+            <if test="(keyword == null or keyword == '') and title != null and title != ''">
+                and a.title like concat('%', #{title}, '%')
+            </if>
+            <if test="categoryId != null">
+                and a.category_id = #{categoryId}
+            </if>
+            <if test="tagId != null">
+                and exists (
+                    select 1 from article_tag at
+                    where at.article_id = a.id and at.tag_id = #{tagId}
+                )
+            </if>
+            <if test="status != null">
+                and a.status = #{status}
+            </if>
+            <if test="begin != null">
+                and a.create_time &gt;= #{begin}
+            </if>
+            <if test="end != null">
+                and a.create_time &lt;= #{end}
+            </if>
+        </where>
+        order by a.create_time desc
+    </select>
+
+    <!-- 游客端分页查询（只查已发布） -->
+    <select id="listPublished" resultType="com.itheima.pojo.Article">
+        select a.id, a.title, a.summary, a.cover_image, a.category_id, a.status,
+               a.view_count, a.like_count, a.create_time, a.update_time,
+               c.name category_name
+        from article a
+        left join category c on a.category_id = c.id
+        <where>
+            a.status = 1
+            <if test="keyword != null and keyword != ''">
+                and (a.title like concat('%', #{keyword}, '%')
+                     or a.content like concat('%', #{keyword}, '%'))
+            </if>
+            <if test="(keyword == null or keyword == '') and title != null and title != ''">
+                and a.title like concat('%', #{title}, '%')
+            </if>
+            <if test="categoryId != null">
+                and a.category_id = #{categoryId}
+            </if>
+            <if test="tagId != null">
+                and exists (
+                    select 1 from article_tag at
+                    where at.article_id = a.id and at.tag_id = #{tagId}
+                )
+            </if>
+            <if test="begin != null">
+                and a.create_time &gt;= #{begin}
+            </if>
+            <if test="end != null">
+                and a.create_time &lt;= #{end}
+            </if>
+        </where>
+        order by a.create_time desc
+    </select>
+
+    <!-- 修改文章 -->
+    <update id="update">
+        update article
+        <set>
+            <if test="title != null and title != ''">
+                title = #{title},
+            </if>
+            <if test="summary != null">
+                summary = #{summary},
+            </if>
+            <if test="coverImage != null">
+                cover_image = #{coverImage},
+            </if>
+            <if test="content != null">
+                content = #{content},
+            </if>
+            <if test="categoryId != null">
+                category_id = #{categoryId},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            <if test="updateTime != null">
+                update_time = #{updateTime},
+            </if>
+        </set>
+        where id = #{id}
+    </update>
+
+    <!-- 批量删除文章 -->
+    <delete id="deleteByIds">
+        delete from article where id in
+        <foreach collection="ids" item="id" separator="," open="(" close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 管理端：文章详情（含标签） -->
+    <select id="getById" resultMap="articleResultMap">
+        select a.*, c.name category_name, t.id tag_id, t.name tag_name
+        from article a
+        left join category c on a.category_id = c.id
+        left join article_tag at on a.id = at.article_id
+        left join tag t on at.tag_id = t.id
+        where a.id = #{id}
+    </select>
+
+    <!-- 游客端：已发布文章详情（含标签） -->
+    <select id="getPublishedById" resultMap="articleResultMap">
+        select a.*, c.name category_name, t.id tag_id, t.name tag_name
+        from article a
+        left join category c on a.category_id = c.id
+        left join article_tag at on a.id = at.article_id
+        left join tag t on at.tag_id = t.id
+        where a.id = #{id} and a.status = 1
+    </select>
+
+    <!-- 浏览量 +1 -->
+    <update id="incrementViewCount">
+        update article set view_count = view_count + 1 where id = #{id}
+    </update>
+
+    <!-- 点赞数 +1 -->
+    <update id="incrementLikeCount">
+        update article set like_count = like_count + 1 where id = #{id}
+    </update>
+
+    <!-- 点赞数 -1（最低保持 0） -->
+    <update id="decrementLikeCount">
+        update article set like_count = GREATEST(0, like_count - 1) where id = #{id} and like_count > 0
+    </update>
+
+    <!-- 归档统计：按年-月分组已发布文章数 -->
+    <select id="archive" resultType="com.itheima.pojo.ArchiveVO">
+        select YEAR(create_time) as year,
+               MONTH(create_time) as month,
+               count(*) as count
+        from article
+        where status = 1
+        group by YEAR(create_time), MONTH(create_time)
+        order by year desc, month desc
+    </select>
+
+    <!-- 上一篇（同分类、已发布、create_time 小于当前文章的最新一篇） -->
+    <select id="selectPrev" resultType="com.itheima.pojo.Article">
+        select a.id, a.title, a.summary, a.create_time
+        from article a
+        where a.status = 1
+          and a.category_id = #{categoryId}
+          and a.id &lt;&gt; #{id}
+          and a.create_time &lt; #{createTime}
+        order by a.create_time desc
+        limit 1
+    </select>
+
+    <!-- 下一篇（同分类、已发布、create_time 大于当前文章的最早一篇） -->
+    <select id="selectNext" resultType="com.itheima.pojo.Article">
+        select a.id, a.title, a.summary, a.create_time
+        from article a
+        where a.status = 1
+          and a.category_id = #{categoryId}
+          and a.id &lt;&gt; #{id}
+          and a.create_time &gt; #{createTime}
+        order by a.create_time asc
+        limit 1
+    </select>
+
+    <!-- 相关文章：同分类 + 排除自身（limit 5） -->
+    <select id="selectRelated" resultType="com.itheima.pojo.Article">
+        select a.id, a.title, a.summary, a.cover_image, a.category_id,
+               a.view_count, a.like_count, a.create_time, a.update_time
+        from article a
+        where a.status = 1
+          and a.category_id = #{categoryId}
+          and a.id &lt;&gt; #{id}
+        order by a.create_time desc
+        limit #{limit}
+    </select>
+
+</mapper>
