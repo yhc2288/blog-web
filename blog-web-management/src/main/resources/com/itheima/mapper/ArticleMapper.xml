@@ -12,12 +12,15 @@
         <result column="cover_image" property="coverImage"/>
         <result column="content" property="content"/>
         <result column="category_id" property="categoryId"/>
+        <result column="series_id" property="seriesId"/>
+        <result column="chapter_order" property="chapterOrder"/>
         <result column="status" property="status"/>
         <result column="view_count" property="viewCount"/>
         <result column="like_count" property="likeCount"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
         <result column="category_name" property="categoryName"/>
+        <result column="series_name" property="seriesName"/>
         <collection property="tags" ofType="com.itheima.pojo.Tag">
             <id column="tag_id" property="id"/>
             <result column="tag_name" property="name"/>
@@ -26,11 +29,12 @@
 
     <!-- 管理端分页查询（列表不查正文 content，不连标签表） -->
     <select id="list" resultType="com.itheima.pojo.Article">
-        select a.id, a.title, a.summary, a.cover_image, a.category_id, a.status,
-               a.view_count, a.like_count, a.create_time, a.update_time,
-               c.name category_name
+        select a.id, a.title, a.summary, a.cover_image, a.category_id, a.series_id, a.chapter_order,
+               a.status, a.view_count, a.like_count, a.create_time, a.update_time,
+               c.name category_name, s.name series_name
         from article a
         left join category c on a.category_id = c.id
+        left join series s on a.series_id = s.id
         <where>
             <if test="keyword != null and keyword != ''">
                 and (a.title like concat('%', #{keyword}, '%')
@@ -63,11 +67,12 @@
 
     <!-- 游客端分页查询（只查已发布） -->
     <select id="listPublished" resultType="com.itheima.pojo.Article">
-        select a.id, a.title, a.summary, a.cover_image, a.category_id, a.status,
-               a.view_count, a.like_count, a.create_time, a.update_time,
-               c.name category_name
+        select a.id, a.title, a.summary, a.cover_image, a.category_id, a.series_id, a.chapter_order,
+               a.status, a.view_count, a.like_count, a.create_time, a.update_time,
+               c.name category_name, s.name series_name
         from article a
         left join category c on a.category_id = c.id
+        left join series s on a.series_id = s.id
         <where>
             a.status = 1
             <if test="keyword != null and keyword != ''">
@@ -115,6 +120,21 @@
             <if test="categoryId != null">
                 category_id = #{categoryId},
             </if>
+            <!-- 合集与章节顺序：编辑页提交时 syncSeries=true，允许显式置空（移出合集）；其余局部更新只写入非空值 -->
+            <choose>
+                <when test="syncSeries != null and syncSeries">
+                    series_id = #{seriesId},
+                    chapter_order = #{chapterOrder},
+                </when>
+                <otherwise>
+                    <if test="seriesId != null">
+                        series_id = #{seriesId},
+                    </if>
+                    <if test="chapterOrder != null">
+                        chapter_order = #{chapterOrder},
+                    </if>
+                </otherwise>
+            </choose>
             <if test="status != null">
                 status = #{status},
             </if>
@@ -133,21 +153,23 @@
         </foreach>
     </delete>
 
-    <!-- 管理端：文章详情（含标签） -->
+    <!-- 管理端：文章详情（含标签、所属合集名称） -->
     <select id="getById" resultMap="articleResultMap">
-        select a.*, c.name category_name, t.id tag_id, t.name tag_name
+        select a.*, c.name category_name, s.name series_name, t.id tag_id, t.name tag_name
         from article a
         left join category c on a.category_id = c.id
+        left join series s on a.series_id = s.id
         left join article_tag at on a.id = at.article_id
         left join tag t on at.tag_id = t.id
         where a.id = #{id}
     </select>
 
-    <!-- 游客端：已发布文章详情（含标签） -->
+    <!-- 游客端：已发布文章详情（含标签、所属合集名称） -->
     <select id="getPublishedById" resultMap="articleResultMap">
-        select a.*, c.name category_name, t.id tag_id, t.name tag_name
+        select a.*, c.name category_name, s.name series_name, t.id tag_id, t.name tag_name
         from article a
         left join category c on a.category_id = c.id
+        left join series s on a.series_id = s.id
         left join article_tag at on a.id = at.article_id
         left join tag t on at.tag_id = t.id
         where a.id = #{id} and a.status = 1
@@ -213,6 +235,18 @@
           and a.id &lt;&gt; #{id}
         order by a.create_time desc
         limit #{limit}
+    </select>
+
+    <!-- 合集详情：合集下的已发布文章，按章节顺序排列（未设置章节顺序的排在最后，再按创建时间） -->
+    <select id="listPublishedBySeries" resultType="com.itheima.pojo.Article">
+        select a.id, a.title, a.summary, a.cover_image, a.category_id, a.series_id, a.chapter_order,
+               a.status, a.view_count, a.like_count, a.create_time, a.update_time,
+               c.name category_name, s.name series_name
+        from article a
+        left join category c on a.category_id = c.id
+        left join series s on a.series_id = s.id
+        where a.series_id = #{seriesId} and a.status = 1
+        order by a.chapter_order is null, a.chapter_order asc, a.create_time asc
     </select>
 
 </mapper>

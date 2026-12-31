@@ -29,8 +29,8 @@ public interface ArticleMapper {
      * 新增文章，回填自增主键
      */
     @Options(useGeneratedKeys = true, keyProperty = "id")
-    @Insert("insert into article(title, summary, cover_image, content, category_id, status, view_count, like_count, create_time, update_time) " +
-            "values(#{title}, #{summary}, #{coverImage}, #{content}, #{categoryId}, #{status}, 0, 0, #{createTime}, #{updateTime})")
+    @Insert("insert into article(title, summary, cover_image, content, category_id, series_id, chapter_order, status, view_count, like_count, create_time, update_time) " +
+            "values(#{title}, #{summary}, #{coverImage}, #{content}, #{categoryId}, #{seriesId}, #{chapterOrder}, #{status}, 0, 0, #{createTime}, #{updateTime})")
     void insert(Article article);
 
     /**
@@ -87,4 +87,9 @@ public interface ArticleMapper {
      * 相关文章：同分类 + 排除自身（limit 5，按 create_time desc）
      */
     List<Article> selectRelated(@Param("id") Integer id, @Param("categoryId") Integer categoryId, @Param("limit") int limit);
+
+    /**
+     * 合集详情：合集下的已发布文章，按章节顺序（chapter_order）排列
+     */
+    List<Article> listPublishedBySeries(Integer seriesId);
 }

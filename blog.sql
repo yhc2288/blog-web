@@ -44,8 +44,27 @@ CREATE TABLE tag (
 ) COMMENT '标签表';
 
 -- -------------------------------------------------------------
--- 4. 文章表
+-- 4. 合集（系列）表：分类下的一组连载文章
+--    sort_order: 合集排序值（越小越靠前）
+-- -------------------------------------------------------------
+CREATE TABLE series (
+    id          INT PRIMARY KEY AUTO_INCREMENT COMMENT 'ID',
+    name        VARCHAR(100) NOT NULL           COMMENT '合集名称',
+    description VARCHAR(500)                    COMMENT '合集简介',
+    cover_image VARCHAR(500)                    COMMENT '封面图 URL',
+    category_id INT                             COMMENT '所属分类 ID',
+    sort_order  INT          DEFAULT 0          COMMENT '排序值 (越小越靠前)',
+    create_time DATETIME                        COMMENT '创建时间',
+    update_time DATETIME                        COMMENT '修改时间',
+    INDEX idx_series_category (category_id),
+    CONSTRAINT fk_series_category FOREIGN KEY (category_id)
+        REFERENCES category (id) ON DELETE SET NULL
+) COMMENT '文章合集（系列）表';
+
+-- -------------------------------------------------------------
+-- 5. 文章表
 --    status: 0 草稿, 1 已发布
+--    series_id / chapter_order: 所属合集与合集内的连载顺序
 -- -------------------------------------------------------------
 CREATE TABLE article (
     id          INT PRIMARY KEY AUTO_INCREMENT COMMENT 'ID',
@@ -54,19 +73,24 @@ CREATE TABLE article (
     cover_image VARCHAR(500)                    COMMENT '封面图 URL',
     content     LONGTEXT                        COMMENT '正文 (Markdown)',
     category_id INT                             COMMENT '分类 ID',
+    series_id   INT                             COMMENT '所属合集 ID',
+    chapter_order INT        DEFAULT NULL       COMMENT '合集内连载顺序 (从 1 开始)',
     status      TINYINT      DEFAULT 0          COMMENT '状态: 0 草稿, 1 已发布',
     view_count  INT          DEFAULT 0          COMMENT '浏览量',
     like_count  INT          DEFAULT 0          COMMENT '点赞数',
     create_time DATETIME                        COMMENT '创建时间',
     update_time DATETIME                        COMMENT '修改时间',
     INDEX idx_article_category (category_id),
+    INDEX idx_article_series (series_id),
     INDEX idx_article_status (status),
     CONSTRAINT fk_article_category FOREIGN KEY (category_id)
-        REFERENCES category (id) ON DELETE SET NULL
+        REFERENCES category (id) ON DELETE SET NULL,
+    CONSTRAINT fk_article_series FOREIGN KEY (series_id)
+        REFERENCES series (id) ON DELETE SET NULL
 ) COMMENT '文章表';
 
 -- -------------------------------------------------------------
--- 5. 文章-标签 关联表 (多对多)
+-- 6. 文章-标签 关联表 (多对多)
 -- -------------------------------------------------------------
 CREATE TABLE article_tag (
     article_id  INT NOT NULL COMMENT '文章 ID',
@@ -79,7 +103,7 @@ CREATE TABLE article_tag (
 ) COMMENT '文章标签关联表';
 
 -- -------------------------------------------------------------
--- 6. 评论表
+-- 7. 评论表
 --    status: 0 待审核, 1 已通过, 2 已拒绝
 -- -------------------------------------------------------------
 CREATE TABLE comment (
@@ -96,7 +120,7 @@ CREATE TABLE comment (
 ) COMMENT '评论表';
 
 -- -------------------------------------------------------------
--- 7. 文章点赞记录表（按访客 IP 防重复点赞）
+-- 8. 文章点赞记录表（按访客 IP 防重复点赞）
 -- -------------------------------------------------------------
 CREATE TABLE article_like (
     article_id  INT          NOT NULL COMMENT '文章 ID',
@@ -108,7 +132,7 @@ CREATE TABLE article_like (
 ) COMMENT '文章点赞记录表';
 
 -- -------------------------------------------------------------
--- 8. 操作日志表 (沿用原项目 AOP 操作日志)
+-- 9. 操作日志表 (沿用原项目 AOP 操作日志)
 -- -------------------------------------------------------------
 CREATE TABLE operate_log (
     id               INT PRIMARY KEY AUTO_INCREMENT COMMENT 'ID',
@@ -139,3 +163,27 @@ VALUES ('随笔', '日常碎碎念', NOW(), NOW()),
 INSERT INTO tag (name, create_time, update_time)
 VALUES ('Java', NOW(), NOW()),
        ('Spring Boot', NOW(), NOW());
+
+-- =============================================================
+-- 已有数据库升级脚本（全新建库无需执行；按需取消注释后单独执行）
+-- =============================================================
+-- CREATE TABLE series (
+--     id          INT PRIMARY KEY AUTO_INCREMENT COMMENT 'ID',
+--     name        VARCHAR(100) NOT NULL           COMMENT '合集名称',
+--     description VARCHAR(500)                    COMMENT '合集简介',
+--     cover_image VARCHAR(500)                    COMMENT '封面图 URL',
+--     category_id INT                             COMMENT '所属分类 ID',
+--     sort_order  INT          DEFAULT 0          COMMENT '排序值 (越小越靠前)',
+--     create_time DATETIME                        COMMENT '创建时间',
+--     update_time DATETIME                        COMMENT '修改时间',
+--     INDEX idx_series_category (category_id),
+--     CONSTRAINT fk_series_category FOREIGN KEY (category_id)
+--         REFERENCES category (id) ON DELETE SET NULL
+-- ) COMMENT '文章合集（系列）表';
+--
+-- ALTER TABLE article
+--     ADD COLUMN series_id     INT DEFAULT NULL COMMENT '所属合集 ID' AFTER category_id,
+--     ADD COLUMN chapter_order INT DEFAULT NULL COMMENT '合集内连载顺序 (从 1 开始)' AFTER series_id,
+--     ADD INDEX idx_article_series (series_id),
+--     ADD CONSTRAINT fk_article_series FOREIGN KEY (series_id)
+--         REFERENCES series (id) ON DELETE SET NULL;
