@@ -146,6 +146,42 @@ CREATE TABLE operate_log (
     operate_user_name VARCHAR(50)                    COMMENT '操作人昵称'
 ) COMMENT '操作日志表';
 
+-- -------------------------------------------------------------
+-- 10. 歌单表
+--    enabled: 1 启用, 0 停用（游客端取启用且排序最靠前的歌单）
+-- -------------------------------------------------------------
+CREATE TABLE playlist (
+    id          INT PRIMARY KEY AUTO_INCREMENT COMMENT 'ID',
+    name        VARCHAR(100) NOT NULL           COMMENT '歌单名称',
+    description VARCHAR(500)                    COMMENT '歌单简介',
+    cover_image VARCHAR(500)                    COMMENT '封面图 URL',
+    sort_order  INT          DEFAULT 0          COMMENT '排序值 (越小越靠前)',
+    enabled     TINYINT      DEFAULT 1          COMMENT '是否启用: 1 启用, 0 停用',
+    create_time DATETIME                        COMMENT '创建时间',
+    update_time DATETIME                        COMMENT '修改时间',
+    INDEX idx_playlist_sort (sort_order)
+) COMMENT '歌单表';
+
+-- -------------------------------------------------------------
+-- 11. 歌曲表
+--    audio_url 支持完整 URL 或站点内相对路径，duration 单位秒
+-- -------------------------------------------------------------
+CREATE TABLE song (
+    id          INT PRIMARY KEY AUTO_INCREMENT COMMENT 'ID',
+    playlist_id INT          NOT NULL           COMMENT '所属歌单 ID',
+    title       VARCHAR(100) NOT NULL           COMMENT '歌曲标题',
+    artist      VARCHAR(100)                    COMMENT '歌手',
+    cover_image VARCHAR(500)                    COMMENT '封面图 URL',
+    audio_url   VARCHAR(1000) NOT NULL          COMMENT '音频地址 (URL 或相对路径)',
+    duration    INT          DEFAULT 0          COMMENT '时长 (秒)',
+    sort_order  INT          DEFAULT 0          COMMENT '排序值 (越小越靠前)',
+    create_time DATETIME                        COMMENT '创建时间',
+    update_time DATETIME                        COMMENT '修改时间',
+    INDEX idx_song_playlist (playlist_id),
+    CONSTRAINT fk_song_playlist FOREIGN KEY (playlist_id)
+        REFERENCES playlist (id) ON DELETE CASCADE
+) COMMENT '歌曲表';
+
 -- =============================================================
 -- 初始化测试数据
 -- =============================================================
@@ -163,6 +199,15 @@ VALUES ('随笔', '日常碎碎念', NOW(), NOW()),
 INSERT INTO tag (name, create_time, update_time)
 VALUES ('Java', NOW(), NOW()),
        ('Spring Boot', NOW(), NOW());
+
+-- 默认歌单（游客端音乐播放器取用）
+-- 音频示例文件放在前端 public/audio 下，后台可改成任意可访问的音频 URL
+INSERT INTO playlist (name, description, cover_image, sort_order, enabled, create_time, update_time)
+VALUES ('深夜代码', '写代码时循环的那几首', '', 1, 1, NOW(), NOW());
+
+INSERT INTO song (playlist_id, title, artist, cover_image, audio_url, duration, sort_order, create_time, update_time)
+VALUES (1, '星尘', 'Nova Studio', '', '/audio/nova-demo.wav', 8, 1, NOW(), NOW()),
+       (1, '夜航', 'Nova Studio', '', '/audio/nova-night.wav', 8, 2, NOW(), NOW());
 
 -- =============================================================
 -- 已有数据库升级脚本（全新建库无需执行；按需取消注释后单独执行）
@@ -187,3 +232,36 @@ VALUES ('Java', NOW(), NOW()),
 --     ADD INDEX idx_article_series (series_id),
 --     ADD CONSTRAINT fk_article_series FOREIGN KEY (series_id)
 --         REFERENCES series (id) ON DELETE SET NULL;
+
+-- -------------------------------------------------------------
+-- 音乐功能升级（已建库执行这一段，全新建库无需执行）
+-- 说明: 使用 CREATE TABLE IF NOT EXISTS，可重复执行不报错
+-- -------------------------------------------------------------
+-- CREATE TABLE IF NOT EXISTS playlist (
+--     id          INT PRIMARY KEY AUTO_INCREMENT COMMENT 'ID',
+--     name        VARCHAR(100) NOT NULL           COMMENT '歌单名称',
+--     description VARCHAR(500)                    COMMENT '歌单简介',
+--     cover_image VARCHAR(500)                    COMMENT '封面图 URL',
+--     sort_order  INT          DEFAULT 0          COMMENT '排序值 (越小越靠前)',
+--     enabled     TINYINT      DEFAULT 1          COMMENT '是否启用: 1 启用, 0 停用',
+--     create_time DATETIME                        COMMENT '创建时间',
+--     update_time DATETIME                        COMMENT '修改时间',
+--     INDEX idx_playlist_sort (sort_order)
+-- ) COMMENT '歌单表';
+--
+-- CREATE TABLE IF NOT EXISTS song (
+--     id          INT PRIMARY KEY AUTO_INCREMENT COMMENT 'ID',
+--     playlist_id INT          NOT NULL           COMMENT '所属歌单 ID',
+--     title       VARCHAR(100) NOT NULL           COMMENT '歌曲标题',
+--     artist      VARCHAR(100)                    COMMENT '歌手',
+--     cover_image VARCHAR(500)                    COMMENT '封面图 URL',
+--     audio_url   VARCHAR(1000) NOT NULL          COMMENT '音频地址 (URL 或相对路径)',
+--     duration    INT          DEFAULT 0          COMMENT '时长 (秒)',
+--     sort_order  INT          DEFAULT 0          COMMENT '排序值 (越小越靠前)',
+--     create_time DATETIME                        COMMENT '创建时间',
+--     update_time DATETIME                        COMMENT '修改时间',
+--     INDEX idx_song_playlist (playlist_id),
+--     CONSTRAINT fk_song_playlist FOREIGN KEY (playlist_id)
+--         REFERENCES playlist (id) ON DELETE CASCADE
+-- ) COMMENT '歌曲表';
+
