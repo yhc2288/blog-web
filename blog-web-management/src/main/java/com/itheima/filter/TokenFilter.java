@@ -43,11 +43,12 @@ public class TokenFilter implements Filter {
             return;
         }
 
-        // 3.放行游客端公开 GET 接口（文章/分类/标签/评论的浏览查询）+ 点赞接口（POST /articles/{id}/like）
+        // 3.放行游客端公开 GET 接口（文章/分类/标签/评论/合集的浏览查询）+ 点赞接口（POST /articles/{id}/like）
         boolean publicGet = "GET".equals(method) && (
                 requestURI.startsWith("/articles") ||
                 requestURI.startsWith("/categories") ||
                 requestURI.startsWith("/tags") ||
+                requestURI.startsWith("/series") ||
                 requestURI.startsWith("/comments"));
         // POST 点赞接口放行：/articles/{id}/like
         boolean publicLikePost = "POST".equals(method) && requestURI.matches("^/articles/\\d+/like$");
